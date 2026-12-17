@@ -124,13 +124,15 @@ Mesh CylinderMesh(Geometry::Type el_type, bool quadratic, int variant = 0);
  * @brief Create a 2D or 3D Cartesian mesh with checkerboard element attributes.
  *
  * Each element receives the attribute 1 + (x % 2) + (y % 2) + (z % 2), where
- * z is zero in 2D.
+ * (x, y, z) are the indices of the Cartesian cell containing the element, and z
+ * is zero in 2D.
  *
  * @param dim Dimension of the mesh: 2 or 3.
- * @param n Number of elements in each coordinate direction.
+ * @param n Number of cells in each coordinate direction.
+ * @param simplices Split the cells into triangles or tetrahedra.
  * @return Mesh
  */
-Mesh CheckerboardMesh(int dim, int n = 3);
+Mesh CheckerboardMesh(int dim, int n = 3, bool simplices = false);
 
 /**
  * @brief Helper to refine a single element attached to a boundary attribute

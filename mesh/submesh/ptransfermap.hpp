@@ -84,6 +84,9 @@ private:
     * Guarantees that all ranks have the appropriate dofs set. See comments in
     * implementation for more details.
     *
+    * The entries of f are summed across ranks, so they must be given in the
+    * basis common to all ranks, see ParFiniteElementSpace::LocalToSharedBasis().
+    *
     * Convenience method for tidiness. Uses and changes member variables.
     */
    void CommunicateSharedVdofs(Vector &f) const;

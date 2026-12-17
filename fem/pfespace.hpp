@@ -183,6 +183,12 @@ private:
    void ApplyLDofSigns(Array<int> &dofs) const;
    void ApplyLDofSigns(Table &el_dof) const;
 
+   /// Helper for ChangeSharedBasis(): interior Nedelec DOFs on triangles.
+   void TransformSharedNDTriangleDofs(real_t *h_data, bool to_shared) const;
+
+   /// Implements LocalToSharedBasis() and SharedToLocalBasis().
+   void ChangeSharedBasis(Vector &x, bool to_shared) const;
+
    typedef NCMesh::MeshId MeshId;
    typedef ParNCMesh::GroupId GroupId;
 
@@ -371,6 +377,36 @@ public:
        the DOF in the respective serial FE space. Otherwise, return 1. */
    int GetDofSign(int i) const
    { return !HaveDofSigns() ? 1 : ldof_sign[VDofToDof(i)]; }
+
+   /** @brief Return true if the DOF signs, see HaveDofSigns(), are already
+       included in the local DOF indices returned by GetElementDofs(), and
+       therefore in the entries of local vectors.
+
+       This is a property of the mesh: the signs are included if and only if the
+       mesh is conforming. It differs from Conforming(), which is also false for
+       spaces on conforming meshes that use the prolongation of another space,
+       e.g. the spaces in ParLORDiscretization. */
+   bool LocalDofsIncludeSigns() const { return pmesh->pncmesh == NULL; }
+
+   /** @brief Transform the local vector @a x, of size GetVSize(), so that all
+       ranks sharing a DOF represent it in the same basis.
+
+       In general, the ranks sharing an edge or a face may use different
+       orientations for it, so the entries of a local vector that correspond to
+       the same shared DOF can differ by a sign or, for the interior Nedelec DOFs
+       on triangles, by a 2x2 transformation. These entries can not be combined
+       directly, e.g. using GroupComm(). Instead, use
+       @code
+          fes.LocalToSharedBasis(x);
+          // ... Reduce and/or Bcast x using fes.GroupComm() ...
+          fes.SharedToLocalBasis(x);
+       @endcode
+       The transformation only changes the entries of shared DOFs. It is applied
+       on the host and does not communicate. */
+   void LocalToSharedBasis(Vector &x) const { ChangeSharedBasis(x, true); }
+
+   /// The inverse of LocalToSharedBasis().
+   void SharedToLocalBasis(Vector &x) const { ChangeSharedBasis(x, false); }
 
    HYPRE_BigInt *GetDofOffsets()     const { return dof_offsets; }
    HYPRE_BigInt *GetTrueDofOffsets() const { return tdof_offsets; }

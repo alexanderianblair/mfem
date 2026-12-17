@@ -754,6 +754,7 @@ TEST_CASE("Non-Contiguous ParSubMesh Transfers", "[Parallel],[SubMesh]")
    const int dim = GENERATE(2, 3);
    const auto fec_type = GENERATE(FECType::H1, FECType::ND,
                                   FECType::RT, FECType::L2);
+   const bool simplices = GENERATE(false, true);
    const int refinement_mode = GENERATE(0, 1, 2, 3);
    const bool nc_submesh = refinement_mode == 3;
    const int refinement_attribute =
@@ -766,7 +767,7 @@ TEST_CASE("Non-Contiguous ParSubMesh Transfers", "[Parallel],[SubMesh]")
    // two ranks).
    const int num_ranks = Mpi::WorldSize();
    const int side_length = num_ranks * ((3 + num_ranks - 1) / num_ranks);
-   Mesh serial_mesh = CheckerboardMesh(dim, side_length);
+   Mesh serial_mesh = CheckerboardMesh(dim, side_length, simplices);
    if (refinement_attribute != 0)
    {
       serial_mesh.EnsureNCMesh(true);
@@ -797,6 +798,7 @@ TEST_CASE("Non-Contiguous ParSubMesh Transfers", "[Parallel],[SubMesh]")
 
    CAPTURE(dim);
    CAPTURE(fec_type);
+   CAPTURE(simplices);
    CAPTURE(refinement_mode);
    CAPTURE(refinement_attribute);
 

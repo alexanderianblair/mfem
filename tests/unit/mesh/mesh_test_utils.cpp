@@ -428,21 +428,25 @@ Mesh CylinderMesh(Geometry::Type el_type, bool quadratic, int variant)
    return mesh;
 }
 
-Mesh CheckerboardMesh(int dim, int n)
+Mesh CheckerboardMesh(int dim, int n, bool simplices)
 {
    MFEM_VERIFY(dim == 2 || dim == 3, "Checkerboard meshes must be 2D or 3D.");
    MFEM_VERIFY(n > 0, "Checkerboard meshes require a positive side length.");
 
    Mesh mesh = (dim == 2) ?
-               Mesh::MakeCartesian2D(n, n, Element::QUADRILATERAL,
+               Mesh::MakeCartesian2D(n, n, simplices ? Element::TRIANGLE
+                                     : Element::QUADRILATERAL,
                                      false, 1.0, 1.0, false) :
-               Mesh::MakeCartesian3D(n, n, n, Element::HEXAHEDRON,
+               Mesh::MakeCartesian3D(n, n, n, simplices ? Element::TETRAHEDRON
+                                     : Element::HEXAHEDRON,
                                      1.0, 1.0, 1.0, false);
+   Vector center;
    for (int el = 0; el < mesh.GetNE(); el++)
    {
-      const int x = el % n;
-      const int y = (el / n) % n;
-      const int z = el / (n * n);
+      mesh.GetElementCenter(el, center);
+      const int x = static_cast<int>(center(0) * n);
+      const int y = static_cast<int>(center(1) * n);
+      const int z = (dim == 3) ? static_cast<int>(center(2) * n) : 0;
       mesh.GetElement(el)->SetAttribute(1 + (x % 2) + (y % 2) + (z % 2));
    }
    mesh.SetAttributes();

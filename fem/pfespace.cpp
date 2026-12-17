@@ -863,6 +863,57 @@ void ParFiniteElementSpace::ApplyDofSigns(real_t *h_data) const
    }
 }
 
+void ParFiniteElementSpace::TransformSharedNDTriangleDofs(
+   real_t *h_data, bool to_shared) const
+{
+   const int ntd = fec->DofForGeometry(Geometry::TRIANGLE);
+
+   for (int gr = 1; gr < pmesh->GetNGroups(); gr++)
+   {
+      for (int j = 0; j < pmesh->GroupNTriangles(gr); j++)
+      {
+         int face, ori;
+         pmesh->GroupTriangle(gr, j, face, ori);
+         if (ori == 0) { continue; }
+
+         // The DOFs come in pairs that are transformed together. As in
+         // GetGroupComm(), 'ind' maps the shared to the local numbering.
+         const int first = nvdofs + nedofs + FirstFaceDof(face);
+         const int *ind = fec->DofOrderForOrientation(Geometry::TRIANGLE, ori);
+         const DenseMatrix &T =
+            to_shared ? ND_DofTransformation::GetFaceInverseTransform(ori)
+            : ND_DofTransformation::GetFaceTransform(ori);
+
+         for (int l = 0; l < ntd; l += 2)
+         {
+            for (int vd = 0; vd < vdim; vd++)
+            {
+               real_t &v0 = h_data[DofToVDof(first + ind[l], vd)];
+               real_t &v1 = h_data[DofToVDof(first + ind[l+1], vd)];
+               const real_t t0 = v0, t1 = v1;
+               v0 = T(0,0)*t0 + T(0,1)*t1;
+               v1 = T(1,0)*t0 + T(1,1)*t1;
+            }
+         }
+      }
+   }
+}
+
+void ParFiniteElementSpace::ChangeSharedBasis(Vector &x, bool to_shared) const
+{
+   MFEM_ASSERT(x.Size() == GetVSize(), "invalid vector size");
+
+   // If the local DOF indices include the signs, then so do the entries of 'x'.
+   const bool apply_signs = HaveDofSigns() && !LocalDofsIncludeSigns();
+   if (!apply_signs && !nd_strias) { return; }
+
+   // In Nedelec spaces, the signs act on edges and quadrilaterals, so they can
+   // be applied independently of the transformations on triangles.
+   real_t *h_x = x.HostReadWrite();
+   if (apply_signs) { ApplyDofSigns(h_x); }
+   if (nd_strias) { TransformSharedNDTriangleDofs(h_x, to_shared); }
+}
+
 void ParFiniteElementSpace::GetElementDofs(int i, Array<int> &dofs,
                                            DofTransformation &doftrans) const
 {

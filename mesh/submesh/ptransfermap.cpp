@@ -175,21 +175,11 @@ void ParTransferMap::Transfer(const ParGridFunction &src,
       CorrectFaceOrientations(*sub_fes_, src, dst,
                               &sub_to_parent_map_);
 
-      // NC meshes need the shared sign convention for reduction; restore the
-      // parent vector's local representation afterwards. Element dof tables
-      // on conforming meshes already include these signs. LOR spaces can
-      // report Nonconforming() because of their prolongation even though their
-      // mesh and element tables are conforming.
-      auto *parent_fes = dst.ParFESpace();
-      if (parent_fes->GetParMesh()->Nonconforming())
-      {
-         parent_fes->ApplyDofSigns(dst.HostReadWrite());
-      }
+      // The ranks sharing a dof may represent it in different local bases.
+      const ParFiniteElementSpace &parent_fes = *dst.ParFESpace();
+      parent_fes.LocalToSharedBasis(dst);
       CommunicateSharedVdofs(dst);
-      if (parent_fes->GetParMesh()->Nonconforming())
-      {
-         parent_fes->ApplyDofSigns(dst.HostReadWrite());
-      }
+      parent_fes.SharedToLocalBasis(dst);
    }
    else if (category_ == TransferCategory::SubMeshToSubMesh)
    {
